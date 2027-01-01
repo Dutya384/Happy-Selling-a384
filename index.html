@@ -33,6 +33,20 @@ canvas{display:block;width:min(100%,560px);height:auto;box-shadow:0 4px 20px #00
 .ai-card{background:#fff9e8;border:1px solid #f2dfaa;border-radius:12px;padding:12px;margin:12px 0}.ai-status{font-size:12px;color:#65552e;margin-top:7px}.ai-toggle{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700}.ai-toggle input{width:17px;height:17px;accent-color:#d71920}
 hr{border:0;border-top:1px solid #eee;margin:16px 0}
 @media(max-width:820px){main{grid-template-columns:1fr}.preview-wrap{padding:7px}}
+.menu{border:1px solid #eee;border-radius:12px;padding:0 12px;margin:10px 0}
+.menu summary{cursor:pointer;font-weight:700;font-size:13px;padding:13px 0;color:#a80f18}
+.menu[open]{padding-bottom:12px}
+@media(max-width:820px){
+  header{padding:10px 14px}header h1{font-size:18px}header p{display:none}
+  main{margin:8px auto;padding:0 8px;gap:8px}
+  main>.panel{padding:12px;border-radius:12px}
+  main>.panel:last-of-type{order:-1}
+  h2{font-size:15px;margin-bottom:8px}
+  canvas{width:auto;max-width:100%;max-height:60vh}
+  .field{margin:8px 0}.hint{display:none}.small{display:none}
+  .preview-wrap+.actions button,.field .actions button{flex:1}
+  .actions{margin-top:8px}
+}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Pacifico&display=swap" rel="stylesheet">
 </head>
@@ -57,25 +71,27 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
     <input id="cameraPhoto" type="file" accept="image/*" capture="user" hidden>
     <div class="hint">Bisa memilih foto yang sudah tersimpan atau mengambil foto langsung dengan kamera. Setiap foto otomatis diproses AI untuk menghapus background sebelum masuk ke poster.</div>
   </div>
+  <div class="ai-status" id="aiStatus">AI siap digunakan saat foto dipilih.</div>
+  <details class="menu"><summary>Filter otomatis (AI hapus background)</summary>
   <div class="ai-card">
     <div class="ai-toggle"><input id="aiBackground" type="checkbox" checked><label for="aiBackground">AI hapus background otomatis (gratis)</label></div>
     <div class="hint">Memakai model segmentasi manusia open-source yang berjalan di browser. Foto diproses di perangkat, tanpa API berbayar. Unduhan model pertama kali memerlukan internet.</div>
     <div class="actions"><button class="secondary" id="processAI" type="button">Proses ulang AI</button><button class="ghost" id="useOriginal" type="button">Gunakan foto asli</button></div>
-    <div class="ai-status" id="aiStatus">AI siap digunakan saat foto dipilih.</div>
+    
   </div>
-  <div class="data-box" style="margin-top:12px;padding-top:12px">
-    <h2>Filter otomatis foto</h2>
+  </details>
+  <details class="menu"><summary>Pengaturan manual (ukuran, posisi, warna)</summary>
     <div class="hint">Setelah background dihapus, filter penyempurnaan otomatis diterapkan saat foto masuk ke poster: cahaya, kontras, dan warna dibuat lebih seimbang. Wajah, ekspresi, dan identitas tetap asli—tanpa face swap, pemutihan kulit, atau perubahan bentuk wajah.</div>
-    <div class="field"><label for="zoom">Ukuran foto</label><input id="zoom" type="range" min="60" max="200" value="115" style="width:100%"></div>
-  <div class="field"><label for="posX">Geser kiri / kanan</label><input id="posX" type="range" min="-200" max="150" value="0" style="width:100%"></div>
-  <div class="field"><label for="posY">Geser naik / turun</label><input id="posY" type="range" min="-150" max="250" value="0" style="width:100%"></div>
+    <div class="field"><label for="zoom">Ukuran foto</label><input id="zoom" step="any" type="range" min="60" max="200" value="100" style="width:100%"></div>
+  <div class="field"><label for="posX">Geser kiri / kanan</label><input id="posX" step="any" type="range" min="-500" max="300" value="0" style="width:100%"></div>
+  <div class="field"><label for="posY">Geser naik / turun</label><input id="posY" step="any" type="range" min="-400" max="500" value="0" style="width:100%"></div>
   <div class="field"><label for="brightness">Kecerahan <span id="brightnessVal">106%</span></label><input id="brightness" type="range" min="70" max="140" value="106" style="width:100%"></div>
     <div class="field"><label for="contrast">Kontras <span id="contrastVal">106%</span></label><input id="contrast" type="range" min="70" max="140" value="106" style="width:100%"></div>
     <div class="field"><label for="saturation">Saturasi <span id="saturationVal">106%</span></label><input id="saturation" type="range" min="60" max="150" value="106" style="width:100%"></div>
     <div class="field"><label for="warmth">Nuansa hangat <span id="warmthVal">2%</span></label><input id="warmth" type="range" min="0" max="35" value="2" style="width:100%"></div>
     <button class="ghost" id="resetPhoto" type="button">Kembalikan filter otomatis</button>
     <div class="hint">Filter warna diterapkan langsung di browser dan bisa disesuaikan manual. Ini penyempurnaan pencahayaan/warna, bukan AI generatif yang menggambar ulang wajah.</div>
-  </div>
+  </details>
   <div class="actions">
     <button class="primary" id="render">Perbarui poster</button>
   </div>
@@ -84,11 +100,23 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 </section>
 <section class="panel">
   <h2>Preview poster <span class="pill">TEMPLATE ASLI</span></h2>
+  <div class="status" style="margin:0 0 8px">Geser foto langsung di poster dengan jari atau mouse. Cubit dua jari untuk memperbesar atau memperkecil.</div>
   <div class="preview-wrap"><canvas id="poster" width="864" height="1152"></canvas></div>
   <div class="actions"><button class="primary" id="download" type="button">Download poster PNG</button></div>
   <p class="small">Background template dipertahankan. Generator hanya menambahkan foto, nama, dan angka value di area placeholder.</p>
 </section>
 </main>
+<div id="camBox" style="display:none;position:fixed;inset:0;z-index:99;background:#000d;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px">
+  <div style="color:#fff;font-weight:700;text-align:center">Setengah badan: kepala dan bahu pas di dalam siluet</div>
+  <div style="position:relative;width:min(100%,52.5vh);aspect-ratio:3/4;overflow:hidden;border-radius:14px">
+    <video id="camVideo" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+    <svg viewBox="0 0 300 400" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3" stroke-dasharray="9 7">
+      <ellipse cx="150" cy="118" rx="58" ry="74"/>
+      <path d="M22 400 C22 285 55 232 118 212 L122 188 M178 188 L182 212 C245 232 278 285 278 400"/>
+    </svg>
+  </div>
+  <div class="actions"><button class="primary" id="camShot" type="button">Ambil foto</button><button class="secondary" id="camSwitch" type="button">Ganti kamera</button><button class="ghost" id="camCancel" type="button">Batal</button></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
 <script>
 const BG = new Image();
@@ -113,6 +141,42 @@ async function getSegmenter(){
     model.initialize().then(()=>{selfieSegmenter=model;resolve(model);}).catch(reject);
   });
   return segmenterInit;
+}
+const HD_LIB='https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
+// Rapikan hasil: buang sisa background yang terpisah dari badan dan haluskan tepi.
+function cleanCutout(img){
+  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+  const p=g.getImageData(0,0,w,h),d=p.data,label=new Int32Array(w*h),stack=new Int32Array(w*h);
+  let id=0,best=0,bestSize=0;
+  for(let s=0;s<w*h;s++){
+    if(label[s]||d[s*4+3]<128)continue;
+    let n=0,size=0;label[s]=++id;stack[n++]=s;
+    while(n){
+      const q=stack[--n],x=q%w;size++;
+      for(const t of [x>0?q-1:-1,x<w-1?q+1:-1,q-w,q+w])
+        if(t>=0&&t<w*h&&!label[t]&&d[t*4+3]>=128){label[t]=id;stack[n++]=t;}
+    }
+    if(size>bestSize){bestSize=size;best=id;}
+  }
+  for(let i=0;i<w*h;i++){
+    const t=Math.max(0,Math.min(1,(d[i*4+3]-30)/200));
+    d[i*4+3]=(label[i]&&label[i]!==best)?0:255*t*t*(3-2*t);
+  }
+  g.putImageData(p,0,0);return c;
+}
+async function removeBackgroundHD(source){
+  const {removeBackground}=await import(HD_LIB);
+  const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height,k=Math.min(1,1600/Math.max(w,h));
+  const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(source,0,0,c.width,c.height);
+  const input=await new Promise(r=>c.toBlob(r,'image/png'));
+  const blob=await removeBackground(input,{model:'isnet_fp16',output:{format:'image/png'},
+    progress:(key,now,total)=>{if(key.startsWith('fetch')&&total)setAIStatus('Mengunduh model AI (hanya pertama kali): '+Math.round(now/total*100)+'%');}});
+  const url=URL.createObjectURL(blob);
+  try{const img=new Image();img.src=url;await img.decode();return cleanCutout(img);}
+  finally{URL.revokeObjectURL(url);}
 }
 async function removeBackgroundAI(source){
   const maxSide=1280,sw=source.naturalWidth||source.width,sh=source.naturalHeight||source.height;
@@ -143,7 +207,9 @@ async function applyAIToPhoto(source, required=false){
   aiBusy=true;
   // Jangan tampilkan foto asli di poster saat pemrosesan; tunggu hasil cutout AI.
   uploadedPhoto=null;render();setAIStatus('AI sedang menghapus background. Setelah itu filter cahaya dan warna otomatis diterapkan tanpa mengubah wajah…');
-  try{const cutout=await removeBackgroundAI(source);uploadedPhoto=cutout;render();setAIStatus('Selesai! Background dihapus, filter otomatis diterapkan, dan foto sudah masuk ke poster. Wajah tetap asli.');return true;}
+  try{let cutout,cadangan=false;
+    try{cutout=await removeBackgroundHD(source);}
+    catch(e){console.warn(e);cadangan=true;cutout=cleanCutout(await removeBackgroundAI(source));}uploadedPhoto=cutout;render();setAIStatus(cadangan?'Model HD gagal dimuat, memakai model cadangan (tepi kurang halus). Periksa internet lalu tekan Proses ulang AI.':'Selesai! Background dihapus dengan model HD.');return true;}
   catch(err){uploadedPhoto=null;render();setAIStatus('AI belum berhasil: '+err.message+' Foto tidak dimasukkan ke poster. Coba proses ulang atau periksa koneksi internet.');return false;}
   finally{aiBusy=false;}
 }
@@ -225,23 +291,14 @@ function getOrnaments(){
 }
 function drawPhoto(img){
   const {canvas:src,cutout}=preparePhoto(img);
-  const top=165,bottom=1080,zoom=Number($('zoom').value)/100;
-  const scale=Math.min(540/src.width,(bottom-top)/src.height)*zoom;
+  const top=240,bottom=1080,zoom=Number($('zoom').value)/100;
+  const scale=Math.min(600/src.width,(bottom-top)/src.height)*zoom;
   const dw=src.width*scale,dh=src.height*scale;
   // Jika foto diperbesar melebihi bingkai, kepala tetap di atas dan bagian kaki yang terpotong.
-  const dx=Math.max(468,645-dw/2)+Number($('posX').value),dy=Math.max(top,bottom-dh)+Number($('posY').value);
+  const dx=Math.max(450,660-dw/2)+Number($('posX').value),dy=Math.max(top,bottom-dh)+Number($('posY').value);
   ctx.save();
   ctx.beginPath();ctx.rect(0,0,864,bottom);ctx.clip();
-  if(cutout){
-    // Garis tepi putih dan bayangan halus supaya warna foto terpisah dari background.
-    const sil=document.createElement('canvas');sil.width=Math.ceil(dw)+16;sil.height=Math.ceil(dh)+16;
-    const g=sil.getContext('2d');
-    for(let a=0;a<24;a++)g.drawImage(src,8+5*Math.cos(a*Math.PI/12),8+5*Math.sin(a*Math.PI/12),dw,dh);
-    g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,sil.width,sil.height);
-    ctx.shadowColor='rgba(80,30,10,.35)';ctx.shadowBlur=22;ctx.shadowOffsetX=-6;ctx.shadowOffsetY=6;
-    ctx.drawImage(sil,dx-8,dy-8);
-    ctx.shadowColor='transparent';
-  }
+  if(cutout){ctx.shadowColor='rgba(110,60,30,.22)';ctx.shadowBlur=28;}
   ctx.filter=`brightness(${photoAdjust.brightness}%) contrast(${photoAdjust.contrast}%) saturate(${photoAdjust.saturation}%) sepia(${photoAdjust.warmth}%)`;
   ctx.drawImage(src,dx,dy,dw,dh);
   ctx.restore();
@@ -288,6 +345,8 @@ function drawOverlay(){
   ctx.restore();
 }
 function render(){
+  canvas.style.touchAction=uploadedPhoto?'none':'auto';
+  canvas.style.cursor=uploadedPhoto?'move':'default';
   if(!BG.complete||!BG.naturalWidth){$('status').textContent='Template sedang dimuat…';return;}
   ctx.clearRect(0,0,864,1152);ctx.drawImage(BG,0,0,864,1152);
   if(uploadedPhoto)drawPhoto(uploadedPhoto);
@@ -304,7 +363,25 @@ function loadPhoto(file){
 $('name').addEventListener('input',render);
 $('value').addEventListener('input',render);
 $('chooseGallery').addEventListener('click',()=>$('photo').click());
-$('takePhoto').addEventListener('click',()=>$('cameraPhoto').click());
+let camStream=null,camFacing='user';
+function stopCamera(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$('camBox').style.display='none';}
+async function startCamera(){
+  if(camStream)camStream.getTracks().forEach(t=>t.stop());
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:1920},height:{ideal:1440}},audio:false});
+    $('camBox').style.display='flex';
+    const v=$('camVideo');v.srcObject=camStream;v.style.transform=camFacing==='user'?'scaleX(-1)':'none';await v.play();
+  }catch(e){stopCamera();setAIStatus('Kamera dengan siluet tidak bisa dibuka, memakai kamera bawaan.');$('cameraPhoto').click();}
+}
+$('takePhoto').addEventListener('click',startCamera);
+$('camSwitch').addEventListener('click',()=>{camFacing=camFacing==='user'?'environment':'user';startCamera();});
+$('camCancel').addEventListener('click',stopCamera);
+$('camShot').addEventListener('click',()=>{
+  const v=$('camVideo'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+  const cw=Math.min(vw,vh*.75),ch=cw/.75,c=document.createElement('canvas');c.width=cw;c.height=ch;
+  c.getContext('2d').drawImage(v,(vw-cw)/2,(vh-ch)/2,cw,ch,0,0,c.width,c.height);
+  stopCamera();c.toBlob(loadPhoto,'image/jpeg',.95);
+});
 $('photo').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.target.value='';});
 $('cameraPhoto').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.target.value='';});
 ['brightness','contrast','saturation','warmth'].forEach(key=>{
@@ -317,13 +394,30 @@ $('cameraPhoto').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.ta
 ['zoom','posX','posY'].forEach(id=>$(id).addEventListener('input',render));
 $('resetPhoto').addEventListener('click',()=>{
   setPhotoFilter(AUTO_PHOTO_FILTER);
-  $('zoom').value=115;$('posX').value=0;$('posY').value=0;
+  $('zoom').value=100;$('posX').value=0;$('posY').value=0;
   render();
 });
 $('aiBackground').addEventListener('change',e=>{aiEnabled=e.target.checked;if(originalPhoto)applyAIToPhoto(originalPhoto);else setAIStatus(aiEnabled?'AI aktif. Pilih foto untuk memproses background.':'AI dimatikan.');});
 $('processAI').addEventListener('click',()=>{if(originalPhoto)applyAIToPhoto(originalPhoto);else setAIStatus('Pilih foto terlebih dahulu.');});
 $('useOriginal').addEventListener('click',()=>{if(originalPhoto){aiEnabled=false;$('aiBackground').checked=false;uploadedPhoto=originalPhoto;render();setAIStatus('Menggunakan foto asli tanpa penghapusan background.');}else setAIStatus('Pilih foto terlebih dahulu.');});
 $('render').addEventListener('click',render);
+// Geser dan cubit foto langsung di poster.
+const points=new Map();
+function nudge(id,delta){const el=$(id);el.value=Math.max(+el.min,Math.min(+el.max,+el.value+delta));}
+canvas.addEventListener('pointerdown',e=>{if(!uploadedPhoto)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});});
+canvas.addEventListener('pointermove',e=>{
+  const old=points.get(e.pointerId);if(!old)return;
+  const now={x:e.clientX,y:e.clientY},other=[...points].find(([id])=>id!==e.pointerId);
+  if(other){
+    const o=other[1],before=Math.hypot(old.x-o.x,old.y-o.y),after=Math.hypot(now.x-o.x,now.y-o.y);
+    if(before>0)nudge('zoom',+$('zoom').value*(after/before-1));
+  }else{
+    const k=canvas.width/canvas.getBoundingClientRect().width;
+    nudge('posX',(now.x-old.x)*k);nudge('posY',(now.y-old.y)*k);
+  }
+  points.set(e.pointerId,now);render();
+});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>points.delete(e.pointerId)));
 $('download').addEventListener('click',()=>{
   render();
   const a=document.createElement('a');
