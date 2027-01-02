@@ -103,6 +103,7 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
   <h2>Preview poster <span class="pill">TEMPLATE ASLI</span></h2>
   <div class="status" style="margin:0 0 8px">Geser foto langsung di poster dengan jari atau mouse. Cubit dua jari untuk memperbesar atau memperkecil.</div>
   <div class="preview-wrap"><canvas id="poster" width="864" height="1152"></canvas></div>
+<p style="text-align:center;font-size:13px">Geser dengan satu jari, cubit dengan dua jari: angka atau foto.<br><label><input type="checkbox" id="lockPos"> Kunci posisi</label> <button type="button" id="resetPos">Reset posisi</button></p>
   <div class="actions"><button class="primary" id="download" type="button">Download poster PNG</button></div>
   <p class="small">Background template dipertahankan. Generator hanya menambahkan foto, nama, dan angka value di area placeholder.</p>
 </section>
@@ -167,13 +168,13 @@ function cleanCutout(img){
   }
   g.putImageData(p,0,0);return c;
 }
-async function removeBackgroundHD(source){
+async function removeBackgroundHD(source,modelName='isnet_fp16'){
   const {removeBackground}=await import(HD_LIB);
   const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height,k=Math.min(1,1600/Math.max(w,h));
   const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   c.getContext('2d').drawImage(source,0,0,c.width,c.height);
   const input=await new Promise(r=>c.toBlob(r,'image/png'));
-  const blob=await removeBackground(input,{model:'isnet_fp16',output:{format:'image/png'},
+  const blob=await removeBackground(input,{model:modelName,output:{format:'image/png'},
     progress:(key,now,total)=>{if(key.startsWith('fetch')&&total)setAIStatus('Mengunduh model AI (hanya pertama kali): '+Math.round(now/total*100)+'%');}});
   const url=URL.createObjectURL(blob);
   try{const img=new Image();img.src=url;await img.decode();return cleanCutout(img);}
@@ -203,10 +204,10 @@ async function removeBackgroundAI(source){
   const mctx=mask.getContext('2d',{willReadFrequently:true});mctx.drawImage(result.segmentationMask,0,0,w,h);
   const pixels=mctx.getImageData(0,0,w,h),d=pixels.data;
   // Feather tipis di tepi agar potongan rambut dan bahu lebih natural.
-  for(let i=0;i<d.length;i+=4){const v=d[i]/255;const a=Math.max(0,Math.min(1,(v-0.20)/0.55));d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=Math.round(a*a*(3-2*a)*255);}
+  for(let i=0;i<d.length;i+=4){const v=d[i]/255;const a=Math.max(0,Math.min(1,(v-0.35)/0.45));d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=Math.round(a*a*(3-2*a)*255);}
   mctx.putImageData(pixels,0,0);
   const output=document.createElement('canvas');output.width=w;output.height=h;
-  const octx=output.getContext('2d');octx.drawImage(input,0,0);octx.globalCompositeOperation='destination-in';octx.drawImage(mask,0,0);octx.globalCompositeOperation='source-over';
+  const octx=output.getContext('2d');octx.drawImage(input,0,0);octx.globalCompositeOperation='destination-in';octx.filter='blur(1.5px)';octx.drawImage(mask,0,0);octx.filter='none';octx.globalCompositeOperation='source-over';
   return output;
 }
 async function applyAIToPhoto(source, required=false){
@@ -218,7 +219,9 @@ async function applyAIToPhoto(source, required=false){
   uploadedPhoto=source;render();setAIStatus('Foto sudah masuk. AI sedang menghapus background. Setelah itu filter cahaya dan warna otomatis diterapkan tanpa mengubah wajah…');
   try{let cutout,cadangan=false;
     try{cutout=await withTimeout(removeBackgroundHD(source),120000);}
-    catch(e){console.warn(e);cadangan=true;cutout=cleanCutout(await withTimeout(removeBackgroundAI(source),30000));}
+    catch(e){console.warn(e);
+      try{setAIStatus('Mencoba model HD yang lebih ringan…');cutout=await withTimeout(removeBackgroundHD(source,'isnet_quint8'),120000);}
+      catch(e2){console.warn(e2);cadangan=true;cutout=cleanCutout(await withTimeout(removeBackgroundAI(source),30000));}}
     if(originalPhoto!==source)return false;
     if(!hasSubject(cutout))throw new Error('orang tidak terdeteksi.');uploadedPhoto=cutout;render();setAIStatus(cadangan?'Model HD gagal dimuat, memakai model cadangan (tepi kurang halus). Periksa internet lalu tekan Proses ulang AI.':'Selesai! Background dihapus dengan model HD.');return true;}
   catch(err){if(originalPhoto!==source)return false;uploadedPhoto=source;render();setAIStatus('Hapus background gagal: '+err.message+' Foto asli tetap ditampilkan. Periksa internet lalu tekan Proses ulang AI.');return false;}
@@ -321,19 +324,19 @@ const newCfg=()=>NEW[$('template').value];
 function drawNewOverlay(t){
   const [cx,bottom,maxW,maxH]=t.num,juta=t.line?JUTA_GREEN:JUTA_RED;
   // Susun angka + JUTA di kanvas bantu, ukur tepi aslinya, lalu pas-kan ke kotak di atas pita.
-  const o=document.createElement('canvas');o.width=600;o.height=460;
+  const o=document.createElement('canvas');o.width=720;o.height=600;
   const g=o.getContext('2d',{willReadFrequently:true}),main=ctx;
-  ctx=g;g.translate(300,112);g.scale(1.14,1.14);drawOutlinedNumber(formatValue($('value').value),0,0,370,t.c);g.setTransform(1,0,0,1,0,0);ctx=main;
+  ctx=g;g.translate(360,170);g.scale(1.85,1.72);drawOutlinedNumber(formatValue($('value').value),0,0,370,t.c);g.setTransform(1,0,0,1,0,0);ctx=main;
   g.imageSmoothingQuality='high';ctx.imageSmoothingQuality='high';
-  if(juta.naturalWidth)g.drawImage(juta,300-juta.naturalWidth/2,204,juta.naturalWidth,juta.naturalHeight*(t.line?1:1.28));
-  const d=g.getImageData(0,0,600,460).data;
-  let x0=600,y0=460,x1=0,y1=0;
-  for(let y=0;y<460;y++)for(let x=0;x<600;x++)if(d[(y*600+x)*4+3]>60){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  if(juta.naturalWidth)g.drawImage(juta,360-juta.naturalWidth*.46,314,juta.naturalWidth*.92,juta.naturalHeight*(t.line?.92:1.1));
+  const d=g.getImageData(0,0,720,600).data;
+  let x0=720,y0=600,x1=0,y1=0;
+  for(let y=0;y<600;y++)for(let x=0;x<720;x++)if(d[(y*720+x)*4+3]>60){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   const bw=x1-x0+1,bh=y1-y0+1;
   if(bw>0&&bh>0){
     let kx=maxW/bw,ky=maxH/bh;
     kx=Math.min(kx,ky*1.3);ky=Math.min(ky,kx*1.15);
-    ctx.drawImage(o,x0,y0,bw,bh,cx-bw*kx/2,bottom-bh*ky,bw*kx,bh*ky);
+    ctx.save();applyNumAdj();ctx.drawImage(o,x0,y0,bw,bh,cx-bw*kx/2,bottom-bh*ky,bw*kx,bh*ky);ctx.restore();
   }
   const [x,y,rot,color,w]=t.name,name=$('name').value.trim()||'Nama Karyawan';
   ctx.save();ctx.translate(x,y);ctx.rotate(rot*Math.PI/180);
@@ -372,6 +375,7 @@ function drawOutlinedNumber(text,cx,cy,maxWidth,c=['#850711','#ed101b']){
   // Font display bulat dan tebal, mendekati lettering angka pada poster asli.
   const fontSize=166;
   ctx.font=`166px "Lilita One", "Arial Black", Impact, sans-serif`;
+  ctx.letterSpacing='11px';
   const measured=ctx.measureText(text).width;
   const sx=Math.min(1,maxWidth/measured);
   ctx.translate(cx,cy);
@@ -379,18 +383,24 @@ function drawOutlinedNumber(text,cx,cy,maxWidth,c=['#850711','#ed101b']){
   else{ctx.rotate(-5*Math.PI/180);ctx.transform(1,0,-.27,1,0,0);}
   ctx.scale(sx,1);
   ctx.shadowColor='rgba(90,0,8,.30)';ctx.shadowBlur=1;ctx.shadowOffsetY=5;
-  ctx.strokeStyle=c[0];ctx.lineWidth=30;ctx.strokeText(text,0,0);
+  ctx.strokeStyle=c[0];ctx.lineWidth=43;ctx.strokeText(text,0,0);
   ctx.shadowColor='transparent';ctx.shadowOffsetY=0;
-  ctx.strokeStyle='#fff';ctx.lineWidth=17;ctx.strokeText(text,0,0);
+  ctx.strokeStyle='#fff';ctx.lineWidth=30;ctx.strokeText(text,0,0);
+  ctx.strokeStyle=c[1];ctx.lineWidth=14;ctx.strokeText(text,0,0);
   ctx.fillStyle=c[1];ctx.fillText(text,0,0);
   ctx.restore();
 }
+const numAdj={},NUM_BOX={'1':[262,610],'2':[300,596],'3':[288,715],'4':[292,830]};
+const adj=()=>numAdj[$('template').value]||(numAdj[$('template').value]={x:0,y:0,s:1});
+function applyNumAdj(){const a=adj(),[cx,cy]=NUM_BOX[$('template').value];ctx.translate(cx+a.x,cy+a.y);ctx.scale(a.s,a.s);ctx.translate(-cx,-cy);}
 function drawOverlay(){
   if(newCfg()){drawNewOverlay(newCfg());return;}
   const amount=formatValue($('value').value);
   // Angka berada tepat di bidang kosong di atas tulisan JUTA, tidak menimpa headline.
-  if(isPoster2()){ctx.save();ctx.translate(300,601);ctx.scale(1.13,1.13);drawOutlinedNumber(amount,0,0,270);ctx.restore();}
-  else drawOutlinedNumber(amount,262,627,370);
+  ctx.save();applyNumAdj();
+  if(isPoster2()){ctx.save();ctx.translate(300,596);ctx.scale(1.42,1.18);drawOutlinedNumber(amount,0,0,270);ctx.restore();}
+  else{ctx.save();ctx.translate(262,610);ctx.scale(1.4,1.2);drawOutlinedNumber(amount,0,0,290);ctx.restore();}
+  ctx.restore();
   // Nama memakai lettering sambung seperti tanda tangan pada poster contoh.
   const name=$('name').value.trim()||'Nama Karyawan';
   ctx.save();ctx.textAlign='center';ctx.textBaseline='alphabetic';
@@ -405,8 +415,8 @@ function drawOverlay(){
   ctx.restore();
 }
 function render(){
-  canvas.style.touchAction=uploadedPhoto?'none':'auto';
-  canvas.style.cursor=uploadedPhoto?'move':'default';
+  canvas.style.touchAction=$('lockPos').checked?'auto':'none';
+  canvas.style.cursor=$('lockPos').checked?'default':'move';
   const bg=newCfg()?newCfg().img:isPoster2()?BG2:BG;
   if(!bg.complete||!bg.naturalWidth||(isPoster2()&&!FRONT2.naturalWidth)){$('status').textContent='Template sedang dimuat…';return;}
   ctx.clearRect(0,0,864,1152);ctx.drawImage(bg,0,0,864,1152);
@@ -466,19 +476,34 @@ $('template').addEventListener('change',render);
 // Geser dan cubit foto langsung di poster.
 const points=new Map();
 function nudge(id,delta){const el=$(id);el.value=Math.max(+el.min,Math.min(+el.max,+el.value+delta));}
-canvas.addEventListener('pointerdown',e=>{if(!uploadedPhoto)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});});
+let dragTarget=null;
+const canvasPoint=e=>{const r=canvas.getBoundingClientRect(),k=canvas.width/r.width;return {x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k};};
+canvas.addEventListener('pointerdown',e=>{
+  if($('lockPos').checked)return;
+  const p=canvasPoint(e);
+  if(!points.size){
+    const a=adj(),[cx,cy]=NUM_BOX[$('template').value];
+    const onNumber=Math.abs(p.x-cx-a.x)<210*a.s&&Math.abs(p.y-cy-a.y)<120*a.s;
+    dragTarget=onNumber?'number':uploadedPhoto?'photo':null;
+  }
+  if(!dragTarget)return;
+  canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,p);
+});
 canvas.addEventListener('pointermove',e=>{
   const old=points.get(e.pointerId);if(!old)return;
-  const now={x:e.clientX,y:e.clientY},other=[...points].find(([id])=>id!==e.pointerId);
+  const now=canvasPoint(e),other=[...points].find(([id])=>id!==e.pointerId),a=adj();
   if(other){
     const o=other[1],before=Math.hypot(old.x-o.x,old.y-o.y),after=Math.hypot(now.x-o.x,now.y-o.y);
-    if(before>0)nudge('zoom',+$('zoom').value*(after/before-1));
-  }else{
-    const k=canvas.width/canvas.getBoundingClientRect().width;
-    nudge('posX',(now.x-old.x)*k);nudge('posY',(now.y-old.y)*k);
-  }
+    if(before>0){
+      if(dragTarget==='number')a.s=Math.max(.4,Math.min(2.5,a.s*after/before));
+      else nudge('zoom',+$('zoom').value*(after/before-1));
+    }
+  }else if(dragTarget==='number'){a.x+=now.x-old.x;a.y+=now.y-old.y;}
+  else{nudge('posX',now.x-old.x);nudge('posY',now.y-old.y);}
   points.set(e.pointerId,now);render();
 });
+$('lockPos').addEventListener('change',render);
+$('resetPos').addEventListener('click',()=>{delete numAdj[$('template').value];$('zoom').value=100;$('posX').value=0;$('posY').value=0;render();});
 ['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>points.delete(e.pointerId)));
 $('download').addEventListener('click',()=>{
   render();
